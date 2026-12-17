@@ -141,6 +141,20 @@ try {
   await page.getByRole('button',{name:'Restablecer cámara'}).click();
   await frame(page);
   await shot(page,'noche');
+  const sunPanel = page.locator('.match-sun');
+  await sunPanel.locator('summary').click();
+  await sunPanel.getByRole('checkbox', { name: 'Simular fecha y hora' }).check();
+  await sunPanel.getByLabel('Fecha del partido').fill('2026-12-21');
+  await sunPanel.getByLabel('Hora del partido').fill('09:00');
+  await sunPanel.locator('output').getByText(/PA-04-012.*(Sol|Sombra)/).waitFor();
+  await frame(page);
+  const morningSolar = await canvas.screenshot();
+  await sunPanel.getByLabel('Hora del partido').fill('18:00');
+  await frame(page);
+  assert.notDeepEqual(await canvas.screenshot(), morningSolar, 'el sol cambia al elegir otro horario');
+  await sunPanel.getByLabel('Hora del partido').fill('23:30');
+  await sunPanel.locator('output').getByText(/Sol bajo el horizonte/).waitFor();
+  await sunPanel.locator('summary').click();
   await page.getByRole('button',{name:'Todas las tribunas'}).click();
   for(const sector of SECTORS) {
     await choose(page,sector.name);
@@ -148,8 +162,15 @@ try {
     await page.getByRole('button',{name:'Todas las tribunas'}).click();
   }
   await choose(page,'Galería Norte');
+  const blocked = page.getByLabel('Fila',{exact:true});
+  const blockPicker = page.getByLabel('Bloque',{exact:true});
+  assert.equal(await blocked.isDisabled(),true,'la fila requiere elegir bloque');
+  const occupied = INVENTORY.get('norte').find(seat => seat.status === 'occupied' && seat.row === 1);
+  await blockPicker.selectOption(String(occupied.block));
   await page.getByRole('button',{name:/, ocupado$/}).first().click();
   assert.equal(await page.getByRole('button',{name:'Revisar entrada'}).isEnabled(),false);
+  const unavailable = INVENTORY.get('norte').find(seat => seat.status === 'unavailable' && seat.row === 1);
+  await blockPicker.selectOption(String(unavailable.block));
   await page.getByRole('button',{name:/, no disponible$/}).first().click();
   assert.equal(await page.getByRole('button',{name:'Revisar entrada'}).isEnabled(),false);
   await page.locator('#recinto img').last().scrollIntoViewIfNeeded();
@@ -188,6 +209,7 @@ try {
   await frame(phone.page);
   assert.notDeepEqual(await phone.canvas.screenshot(),orbited,'zoom táctil');
   await phone.page.locator('.sector-item').filter({hasText:'Galería Sur'}).tap();
+  await phone.page.getByLabel('Bloque',{exact:true}).selectOption('1');
   await phone.page.getByLabel('Fila',{exact:true}).selectOption('4');
   await phone.page.getByRole('button',{name:/, disponible$/}).first().tap();
   await phone.page.getByRole('button',{name:'Ver desde mi butaca'}).tap();

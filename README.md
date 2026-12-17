@@ -43,3 +43,11 @@ La capacidad pública de referencia es 13.171 espectadores. Los identificadores,
 - [ANFP · Club Deportivo Iquique](https://www.anfp.cl/clubes/deportes-iquique/)
 
 La fotografía exterior publicada es obra de [PipeNacho1985, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Estadio_Tierra_de_Campeones.jpg). La copia se redimensionó y se convirtió a WebP bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Bloques y luz del partido
+
+Tras elegir una tribuna, elige un bloque, la fila y una butaca. La búsqueda y la selección 3D también sitúan el selector en el bloque de la localidad encontrada. Los códigos de las localidades siguen siendo de demostración.
+
+El simulador usa el horario civil de Chile y la orientación medida sobre la cancha principal, casi alineada con el norte geográfico. La exposición estimada comprueba el efecto de cubierta y graderío desde la altura de ojos. El modo nocturno usa dos focos con mapa de sombras y cuatro de relleno. Las luminarias y cotas carecen de calibración de obra. [Cancha principal en OpenStreetMap](https://www.openstreetmap.org/way/224697958).
+
+El acceso junto a Salvador Allende incorpora aceras, cruces y volúmenes de fachada orientativos. [Ficha de arquitectura del MOP](https://arquitectura.mop.gob.cl/estadio-tierra-de-campeones-a-un-paso-de-su-inauguracion/).
