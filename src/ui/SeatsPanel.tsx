@@ -27,15 +27,32 @@ function SearchSeat({choose}:{choose:(seat:Seat)=>void}) {
 }
 
 function RowSelect({sector,selected,choose}:{sector:Sector;selected:Seat|null;choose:(seat:Seat)=>void}) {
-  const [row,setRow]=useState(selected?.row??1);
-  const seats=INVENTORY.get(sector.id)!.filter(seat=>seat.row===row);
+  const [row, setRow] = useState(selected?.row ?? 1);
+  const [block, setBlock] = useState<number | null>(selected?.block ?? null);
+  const inventory = INVENTORY.get(sector.id)!;
+  const blocks = [...new Set(inventory.map(seat => seat.block))];
+  const blockSeats = inventory.filter(seat => seat.block === block);
+  const rows = [...new Set(blockSeats.map(seat => seat.row))];
+  const seats = blockSeats.filter(seat => seat.row === row);
   return <>
-    <div className="row-select"><label htmlFor="row">Fila</label>
-      <select id="row" value={row} onChange={event=>setRow(Number(event.target.value))}>
-        {Array.from({length:sector.rows},(_,i)=><option key={i+1} value={i+1}>Fila {i+1}</option>)}
+    <div className="row-select"><label htmlFor="seat-block">Bloque</label>
+      <select id="seat-block" value={block ?? ''} onChange={event => {
+        if (!event.target.value) { setBlock(null); return; }
+        const next = Number(event.target.value);
+        setBlock(next);
+        setRow(inventory.find(seat => seat.block === next)?.row ?? 1);
+      }}>
+        <option value="">Elige un bloque</option>
+        {blocks.map(id => <option key={id} value={id}>Bloque {id + 1}</option>)}
       </select>
     </div>
-    <div className="seat-grid" aria-label={'Butacas de la fila '+row}>
+    <div className="row-select"><label htmlFor="row">Fila</label>
+      <select id="row" value={block === null ? '' : row} disabled={block === null} onChange={event=>setRow(Number(event.target.value))}>
+        {block === null && <option value="">Elige un bloque primero</option>}
+        {rows.map(number => <option key={number} value={number}>Fila {number}</option>)}
+      </select>
+    </div>
+    <div className="seat-grid" aria-label={'Butacas del bloque '+(block === null ? '' : block + 1)+' en la fila '+row}>
       {seats.map(seat=><button type="button" key={seat.id} data-status={seat.status} aria-pressed={selected?.id===seat.id}
         aria-label={'Asiento '+seat.number+', '+LABELS[seat.status].toLowerCase()} title={seat.id} onClick={()=>choose(seat)}>{seat.number}</button>)}
     </div>
@@ -47,7 +64,7 @@ function TicketCard({seat,state,dispatch}:{seat:Seat;state:Selection;dispatch:Di
   const meters=Math.round(Math.hypot(Math.max(0,Math.abs(seat.position[0])-FIELD.width/2),Math.max(0,Math.abs(seat.position[2])-FIELD.length/2)));
   return <div className="ticket-card">
     <div className="ticket-heading"><Ticket size={17}/><strong>{seat.id}</strong><span>{LABELS[seat.status]}</span></div>
-    <dl><div><dt>Fila</dt><dd>{seat.row}</dd></div><div><dt>Butaca</dt><dd>{seat.number}</dd></div><div><dt>Precio simulado</dt><dd>{clp.format(seat.price)}</dd></div></dl>
+    <dl><div><dt>Bloque</dt><dd>{seat.block + 1}</dd></div><div><dt>Fila</dt><dd>{seat.row}</dd></div><div><dt>Butaca</dt><dd>{seat.number}</dd></div><div><dt>Precio simulado</dt><dd>{clp.format(seat.price)}</dd></div></dl>
     <p><LocateFixed size={13}/> Aprox. {meters} m al borde de la cancha</p>
     <button className="perspective-button" onClick={()=>{
       dispatch({type:'view',view:state.view==='seat'?'location':'seat'});
@@ -86,7 +103,7 @@ export function SeatsPanel({state,dispatch}:{state:Selection;dispatch:Dispatch<A
         ? <Summary sector={sector} seat={state.seat} confirmed={state.checkout==='confirmed'} dispatch={dispatch}/>
         : sector ? <>
           {state.seat&&<TicketCard seat={state.seat} state={state} dispatch={dispatch}/>}
-          <RowSelect key={sector.id+':'+(state.seat?.row??1)} sector={sector} selected={state.seat} choose={choose}/>
+          <RowSelect key={sector.id+':'+(state.seat?.row??1)+':'+(state.seat?.block??'nuevo')} sector={sector} selected={state.seat} choose={choose}/>
         </> : <div className="sector-list">{SECTORS.map((item,i)=>
           <button key={item.id} className="sector-item" onClick={()=>dispatch({type:'sector',id:item.id})}>
             <span className={'sector-code c'+i} aria-hidden="true">{item.code}</span>

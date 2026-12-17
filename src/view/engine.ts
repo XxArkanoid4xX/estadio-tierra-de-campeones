@@ -10,7 +10,10 @@ import { buildTerraces, sectorSurfaces } from '../model/terraces.ts';
 import { buildTrack } from '../model/track.ts';
 import type { Selection } from '../ui/selection.ts';
 import { createCamera } from './camera.ts';
-import { sectorCenter } from './poses.ts';
+import { fromSeat, sectorCenter } from './poses.ts';
+import { salvadorAllendeFrontage } from '../model/salvador-allende.ts';
+import type { SolarReading } from '../model/solar.ts';
+import { collectSolarBarriers, measureSun } from '../model/solar-exposure.ts';
 
 export interface Callbacks {
   onSeat:(seat:Seat)=>void;
@@ -38,7 +41,9 @@ export function mountStadium(canvas:HTMLCanvasElement, callbacks:Callbacks, init
   const viewport=canvas.parentElement!;
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
   const small=window.matchMedia('(pointer: coarse)').matches||viewport.clientWidth<650;
-  renderer.shadowMap.enabled=!small;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -46,7 +51,12 @@ export function mountStadium(canvas:HTMLCanvasElement, callbacks:Callbacks, init
   renderer.setClearColor(0x000000,0);
   const scene=new T.Scene();
   const chairs=buildChairs(), mood=buildLighting(!small), scenery=distantTerrain(), sectors=sectorSurfaces();
-  scene.add(buildArchitecture(),buildTerraces(),buildTrack(),buildField(),chairs.group,mood.group,scenery.layers);
+  const architecture = buildArchitecture(), terraces = buildTerraces();
+  const neighborhood = salvadorAllendeFrontage();
+  scene.add(architecture, terraces, buildTrack(), buildField(), chairs.group, mood.group, scenery.layers, neighborhood);
+  scene.updateMatrixWorld(true);
+  const solarBarriers = collectSolarBarriers([architecture, terraces, neighborhood]);
+  let solarReading: SolarReading | undefined;
   scene.add(...sectors.flatMap(sector=>[sector.proxy,sector.highlight]));
   const proxies=sectors.map(sector=>sector.proxy);
   const pin=new T.Mesh(new T.TorusGeometry(.31,.031,7,30),new T.MeshBasicMaterial({color:'#ffcc77',depthTest:false}));
@@ -98,7 +108,8 @@ export function mountStadium(canvas:HTMLCanvasElement, callbacks:Callbacks, init
 
   function update(next:Selection) {
     if(next.light!==state.light){
-      mood.setMode(next.light);
+      mood.setMode(next.light, solarReading);
+      renderer.shadowMap.needsUpdate = true;
       scenery.mats[0].color.set(next.light==='day'?'#a99880':'#334055');
       scenery.mats[1].color.set(next.light==='day'?'#d0bc9f':'#425168');
     }
@@ -138,6 +149,18 @@ export function mountStadium(canvas:HTMLCanvasElement, callbacks:Callbacks, init
   update(initial);
 
   return {
+    setSolar(reading?: SolarReading, seat?: Seat | null) {
+      if (reading !== solarReading) {
+        solarReading = reading;
+        mood.setMode(state.light, reading);
+        renderer.shadowMap.needsUpdate = true;
+        const night = reading ? reading.altitude < -4 : state.light === 'night';
+        scenery.mats[0].color.set(night ? '#334055' : '#a99880');
+        scenery.mats[1].color.set(night ? '#425168' : '#d0bc9f');
+        invalidate();
+      }
+      return reading && seat ? measureSun(fromSeat(seat).position, reading, solarBarriers) : undefined;
+    },
     update,invalidate,zoom:controls.zoom,
     dispose() {
       disposed=true;cancelAnimationFrame(pending);resize.disconnect();controls.dispose();
@@ -147,7 +170,7 @@ export function mountStadium(canvas:HTMLCanvasElement, callbacks:Callbacks, init
       canvas.removeEventListener('webglcontextlost',lost);
       const resources=new Set<T.Material|T.BufferGeometry|T.Texture>();
       scene.traverse(object=>{
-        if(object instanceof T.DirectionalLight)object.shadow.dispose();
+        if (object instanceof T.DirectionalLight || object instanceof T.SpotLight) object.shadow.dispose();
         if(!(object instanceof T.Mesh||object instanceof T.LineSegments))return;
         if(object instanceof T.InstancedMesh)object.dispose();
         resources.add(object.geometry);
